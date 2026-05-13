@@ -9,6 +9,7 @@ Pi coding agent extensions — a monorepo of pi packages.
 | [textbrowser](./textbrowser) | `pi-textbrowser` | Browse the web with structured DOM + OCR text maps |
 | [doctor](./doctor) | `pi-auditor` | Audit repo files for RAG digestibility |
 | [contrib-gate](./contrib-gate) | `pi-contrib-gate` | Enforce branch naming, conventional commits, quality gates |
+| [review-gate](./review-gate) | `pi-review-gate` | CI merge guardian — required reviewers, breaking changes, stale PR cleanup |
 
 ## Install
 
@@ -27,6 +28,8 @@ pi-ext/
 ├── doctor/          # npm: pi-auditor
 │   └── package.json
 ├── contrib-gate/      # npm: pi-contrib-gate
+│   └── package.json
+├── review-gate/       # npm: pi-review-gate
 │   └── package.json
 └── README.md
 ```
