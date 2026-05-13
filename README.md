@@ -10,6 +10,7 @@ Pi coding agent extensions — a monorepo of pi packages.
 | [doctor](./doctor) | `pi-auditor` | Audit repo files for RAG digestibility |
 | [contrib-gate](./contrib-gate) | `pi-contrib-gate` | Enforce branch naming, conventional commits, quality gates |
 | [review-gate](./review-gate) | `pi-review-gate` | CI merge guardian — required reviewers, breaking changes, stale PR cleanup |
+| [project-gate](./project-gate) | `pi-project-gate` | Project orchestration — WIP limits, dependency blocking, release notes |
 
 ## Install
 
@@ -30,6 +31,8 @@ pi-ext/
 ├── contrib-gate/      # npm: pi-contrib-gate
 │   └── package.json
 ├── review-gate/       # npm: pi-review-gate
+│   └── package.json
+├── project-gate/      # npm: pi-project-gate
 │   └── package.json
 └── README.md
 ```
