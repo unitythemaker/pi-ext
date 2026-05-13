@@ -11,6 +11,7 @@ Pi coding agent extensions — a monorepo of pi packages.
 | [contrib-gate](./contrib-gate) | `pi-contrib-gate` | Enforce branch naming, conventional commits, quality gates |
 | [review-gate](./review-gate) | `pi-review-gate` | CI merge guardian — required reviewers, breaking changes, stale PR cleanup |
 | [project-gate](./project-gate) | `pi-project-gate` | Project orchestration — WIP limits, dependency blocking, release notes |
+| [supervisor](./supervisor) | `pi-agent-supervisor` | Runtime safety net — blocks dangerous commands, protects files, records sessions |
 
 ## Install
 
@@ -33,6 +34,8 @@ pi-ext/
 ├── review-gate/       # npm: pi-review-gate
 │   └── package.json
 ├── project-gate/      # npm: pi-project-gate
+│   └── package.json
+├── supervisor/       # npm: pi-agent-supervisor
 │   └── package.json
 └── README.md
 ```
