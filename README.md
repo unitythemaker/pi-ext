@@ -7,7 +7,7 @@ Pi coding agent extensions — a monorepo of pi packages.
 | Package | npm | Description |
 |---------|-----|-------------|
 | [textbrowser](./textbrowser) | `pi-textbrowser` | Browse the web with structured DOM + OCR text maps |
-| [doctor](./doctor) | `pi-doctor` | Audit repo files for RAG digestibility |
+| [doctor](./doctor) | `pi-auditor` | Audit repo files for RAG digestibility |
 
 ## Install
 
@@ -23,7 +23,7 @@ pi install npm:pi-textbrowser
 pi-ext/
 ├── textbrowser/     # npm: pi-textbrowser
 │   └── package.json
-├── doctor/          # npm: pi-doctor
+├── doctor/          # npm: pi-auditor
 │   └── package.json
 └── README.md
 ```
