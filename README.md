@@ -40,6 +40,14 @@ pi-ext/
 └── README.md
 ```
 
+## About pi-agent
+
+These extensions are built for [pi-agent](https://github.com/earendil-works/pi-coding-agent) — a terminal-native coding agent that runs in your shell.
+
+## Contributing
+
+Contributions welcome! Each package is self-contained with its own `package.json`. Pick one, make your changes, and open a PR.
+
 ## License
 
 MIT — see individual packages for details.
