@@ -11,7 +11,9 @@ Pi coding agent extensions — a monorepo of pi packages.
 | [contrib-gate](./contrib-gate) | `pi-contrib-gate` | Enforce branch naming, conventional commits, quality gates |
 | [review-gate](./review-gate) | `pi-review-gate` | CI merge guardian — required reviewers, breaking changes, stale PR cleanup |
 | [project-gate](./project-gate) | `pi-project-gate` | Project orchestration — WIP limits, dependency blocking, release notes |
+| [ci-gate](./ci-gate) | `pi-ci-gate` | CI observability — list workflows, runs, jobs, logs, rerun, cancel |
 | [supervisor](./supervisor) | `pi-agent-supervisor` | Runtime safety net — blocks dangerous commands, protects files, records sessions |
+| [tool-awareness-gate](./tool-awareness-gate) | `pi-tool-awareness-gate` | Tool limitation awareness — infers quality signals, injects reminders, logs envelopes |
 
 ## Install
 
@@ -25,18 +27,14 @@ pi install npm:pi-textbrowser
 
 ```
 pi-ext/
-├── textbrowser/     # npm: pi-textbrowser
-│   └── package.json
-├── doctor/          # npm: pi-auditor
-│   └── package.json
-├── contrib-gate/      # npm: pi-contrib-gate
-│   └── package.json
-├── review-gate/       # npm: pi-review-gate
-│   └── package.json
-├── project-gate/      # npm: pi-project-gate
-│   └── package.json
-├── supervisor/       # npm: pi-agent-supervisor
-│   └── package.json
+├── textbrowser/           # npm: pi-textbrowser
+├── doctor/                # npm: pi-auditor
+├── contrib-gate/          # npm: pi-contrib-gate
+├── review-gate/           # npm: pi-review-gate
+├── project-gate/          # npm: pi-project-gate
+├── ci-gate/               # npm: pi-ci-gate
+├── supervisor/            # npm: pi-agent-supervisor
+├── tool-awareness-gate/   # npm: pi-tool-awareness-gate
 └── README.md
 ```
 
