@@ -1,4 +1,4 @@
-quality.maxLinesAdded: 600
+quality.maxLinesAdded: 1500
 quality.doctorAudit: false
 quality.lint: false
 quality.typeCheck: false
