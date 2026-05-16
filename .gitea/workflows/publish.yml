@@ -68,7 +68,7 @@ jobs:
           PKG: ${{ steps.pkg.outputs.package }}
         run: |
           cd "/tmp/pi-ext-publish/${PKG}"
-          npm install
+          npm ci
 
       - name: Run tests
         env:
@@ -113,31 +113,9 @@ jobs:
           TAG="${{ github.ref_name }}"
           cd "/tmp/pi-ext-publish"
           LOCAL_VER=$(node -e "console.log(require('./${PKG}/package.json').version)")
-          PKG_NAME=$(node -e "console.log(require('./${PKG}/package.json').name)")
           curl -sf -X POST \
             -H "Authorization: token ${GIT_TOKEN}" \
             -H "Content-Type: application/json" \
             "http://gitea:3000/api/v1/repos/factory/pi-ext/releases" \
-            -d "{\"tag_name\":\"${TAG}\",\"name\":\"${PKG} v${LOCAL_VER}\",\"body\":\"Release ${PKG} v${LOCAL_VER}\\n\\nPublished to npm as ${PKG_NAME}\"}" \
-            > /dev/null && echo "✅ Release created on Gitea" || echo "⚠️  Release creation failed (non-fatal)"
-
-      - name: Notify Telegram on success
-        if: success()
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PKG: ${{ steps.pkg.outputs.package }}
-        run: |
-          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
-            echo "Telegram not configured — skipping notification"
-            exit 0
-          fi
-          cd "/tmp/pi-ext-publish/${PKG}"
-          PKG_NAME=$(node -e "console.log(require('./package.json').name)")
-          LOCAL_VER=$(node -e "console.log(require('./package.json').version)")
-          MSG="📦 <b>${PKG_NAME}</b> v${LOCAL_VER} published to npm"
-          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            -d "chat_id=${TELEGRAM_CHAT_ID}" \
-            -d "parse_mode=HTML" \
-            --data-urlencode "text=${MSG}" \
-            > /dev/null && echo "✅ Telegram notification sent" || echo "⚠️  Telegram notification failed (non-fatal)"
+            -d "{\"tag_name\":\"${TAG}\",\"name\":\"${PKG} v${LOCAL_VER}\",\"body\":\"Release ${PKG} v${LOCAL_VER}\\n\\nPublished to npm as @bytesbrains/pi-${PKG}\"}" \
+            > /dev/null && echo "✅ Release created on Gitea" || echo "⚠️  Release creation failed (package already published)"
