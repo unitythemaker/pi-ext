@@ -17,6 +17,7 @@ Pi coding agent extensions — a monorepo of pi packages.
 | [factory-gate](./factory-gate) | `@bytesbrains/pi-factory-gate` | AI Factory gateway — dispatch jobs, manage environments, list agents/workers/workflows |
 | [loki-gate](./loki-gate) | `@bytesbrains/pi-loki-gate` | Loki log gateway — query Grafana Loki for container/job/worker logs |
 | [docker-logs](./docker-logs) | `@bytesbrains/pi-docker-logs` | Docker log gateway — tail logs from Docker containers via the docker CLI |
+| [telegram-bridge](./telegram-bridge) | `@bytesbrains/pi-telegram-bridge` | Telegram bot bridge — send messages, ask questions, listen for human replies |
 
 ## Install
 
@@ -41,6 +42,7 @@ pi-ext/
 ├── factory-gate/           # npm: @bytesbrains/pi-factory-gate
 ├── loki-gate/              # npm: @bytesbrains/pi-loki-gate
 ├── docker-logs/            # npm: @bytesbrains/pi-docker-logs
+├── telegram-bridge/        # npm: @bytesbrains/pi-telegram-bridge
 └── README.md
 ```
 

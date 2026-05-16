@@ -3,3 +3,5 @@ quality.maxFilesChanged: 50
 quality.doctorAudit: false
 quality.lint: false
 quality.typeCheck: false
+quality.lensErrors: true
+quality.maxLensErrors: 0
