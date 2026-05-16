@@ -5,3 +5,4 @@ quality.lint: false
 quality.typeCheck: false
 quality.lensErrors: true
 quality.maxLensErrors: 0
+quality.secretScan: true
