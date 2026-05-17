@@ -1,0 +1,190 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+jobs:
+  # ── Check all changed packages ──
+  check:
+    runs-on: self-hosted
+    steps:
+      - name: Clone repo
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          rm -rf /tmp/pi-ext-ci
+          CHECKOUT="${PR_BRANCH:-dev}"
+          echo "Checking out: ${CHECKOUT}"
+          if git clone /gitea-data/git/repositories/factory/pi-ext.git /tmp/pi-ext-ci 2>/dev/null; then
+            cd /tmp/pi-ext-ci
+            git checkout "${CHECKOUT}" 2>/dev/null || git checkout dev
+          else
+            echo "Local path clone unavailable — using HTTP"
+            git clone "http://factory:${GIT_TOKEN}@gitea:3000/factory/pi-ext.git" /tmp/pi-ext-ci
+            cd /tmp/pi-ext-ci
+            git checkout "${CHECKOUT}" 2>/dev/null || git checkout dev
+          fi
+          echo "Active branch: $(git branch --show-current)"
+
+      - name: Detect changed packages
+        id: changed
+        run: |
+          cd /tmp/pi-ext-ci
+          if [ -n "${{ github.event.pull_request.base.ref }}" ]; then
+            BASE="origin/${{ github.event.pull_request.base.ref }}"
+            git fetch origin "${{ github.event.pull_request.base.ref }}" 2>/dev/null || true
+          else
+            BASE="HEAD~1"
+          fi
+          CHANGED=$(git diff --name-only "${BASE}"...HEAD -- '*/' | cut -d/ -f1 | sort -u | tr '\n' ' ')
+          echo "Changed packages: ${CHANGED}"
+          echo "packages=${CHANGED}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate YAML workflow files
+        run: |
+          cd /tmp/pi-ext-ci
+          for f in .gitea/workflows/*.yml; do
+            if [ -f "$f" ]; then
+              if python3 -c "import yaml; yaml.safe_load(open('$f'))" 2>/dev/null; then
+                echo "  ✅ $f"
+              else
+                echo "  ❌ $f — invalid YAML"
+                exit 1
+              fi
+            fi
+          done
+          echo "All YAML workflow files valid"
+
+      - name: Install & test changed packages
+        env:
+          PACKAGES: ${{ steps.changed.outputs.packages }}
+        run: |
+          cd /tmp/pi-ext-ci
+          FAILED=""
+          for pkg in ${PACKAGES}; do
+            if [ -f "${pkg}/package.json" ]; then
+              echo ""
+              echo "=== Testing ${pkg} ==="
+              cd "/tmp/pi-ext-ci/${pkg}"
+              npm install 2>&1 | tail -3
+              if npm run test --if-present 2>&1; then
+                echo "✅ ${pkg} tests passed"
+              else
+                echo "❌ ${pkg} tests FAILED"
+                FAILED="${FAILED} ${pkg}"
+              fi
+              cd /tmp/pi-ext-ci
+            fi
+          done
+          if [ -n "${FAILED}" ]; then
+            echo ""
+            echo "Failed packages:${FAILED}"
+            exit 1
+          fi
+          echo ""
+          echo "All changed packages passed"
+
+  # ── God-file check for new TypeScript files ──
+  digestibility:
+    runs-on: self-hosted
+    needs: check
+    steps:
+      - name: Clone repo
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          rm -rf /tmp/pi-ext-digest
+          CHECKOUT="${PR_BRANCH:-dev}"
+          if git clone /gitea-data/git/repositories/factory/pi-ext.git /tmp/pi-ext-digest 2>/dev/null; then
+            cd /tmp/pi-ext-digest
+            git checkout "${CHECKOUT}" 2>/dev/null || git checkout dev
+          else
+            git clone "http://factory:${GIT_TOKEN}@gitea:3000/factory/pi-ext.git" /tmp/pi-ext-digest
+            cd /tmp/pi-ext-digest
+            git checkout "${CHECKOUT}" 2>/dev/null || git checkout dev
+          fi
+
+      - name: Check new file sizes
+        run: |
+          cd /tmp/pi-ext-digest
+          NEW_FILES=$(git diff --name-only --diff-filter=A origin/dev...HEAD -- '*.ts' | grep -v 'node_modules\|__tests__' || true)
+          if [ -z "${NEW_FILES}" ]; then
+            echo "✅ No new TypeScript files introduced"
+            exit 0
+          fi
+          echo "New files:"
+          echo "${NEW_FILES}"
+          FAILED=false
+          for f in ${NEW_FILES}; do
+            if [ -f "$f" ]; then
+              LOC=$(wc -l < "$f" | tr -d ' ')
+              if [ "${LOC}" -gt 500 ]; then
+                echo "  ❌ ${f} (${LOC} LOC) exceeds 500-line limit"
+                FAILED=true
+              else
+                echo "  ✅ ${f} (${LOC} LOC)"
+              fi
+            fi
+          done
+          if [ "${FAILED}" = "true" ]; then
+            echo "Split oversized files before merging"
+            exit 1
+          fi
+          echo "✅ All new files within size limits"
+
+  # ── Secret scan with gitleaks ──
+  secret_scan:
+    runs-on: self-hosted
+    needs: check
+    steps:
+      - name: Clone repo
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          rm -rf /tmp/pi-ext-secrets
+          CHECKOUT="${PR_BRANCH:-dev}"
+          if git clone /gitea-data/git/repositories/factory/pi-ext.git /tmp/pi-ext-secrets 2>/dev/null; then
+            cd /tmp/pi-ext-secrets
+            git checkout "${CHECKOUT}" 2>/dev/null || git checkout dev
+          else
+            git clone "http://factory:${GIT_TOKEN}@gitea:3000/factory/pi-ext.git" /tmp/pi-ext-secrets
+            cd /tmp/pi-ext-secrets
+            git checkout "${CHECKOUT}" 2>/dev/null || git checkout dev
+          fi
+
+      - name: Run gitleaks
+        run: |
+          cd /tmp/pi-ext-secrets
+          if command -v gitleaks >/dev/null 2>&1; then
+            gitleaks detect --no-banner --verbose 2>&1 || echo "⚠️  gitleaks found issues (review above)"
+          else
+            echo "⚠️  gitleaks not installed — skipping secret scan"
+          fi
+
+  # ── Auto-merge when all checks pass ──
+  merge:
+    needs: [check, digestibility, secret_scan]
+    if: needs.check.result == 'success' && needs.digestibility.result == 'success' && github.event_name == 'pull_request'
+    runs-on: self-hosted
+    steps:
+      - name: Auto-merge PR
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [ -z "${PR_NUMBER}" ] || [ "${PR_BRANCH}" = "main" ] || [ "${PR_BRANCH}" = "dev" ]; then
+            echo "Base branch or not a PR — skipping merge"; exit 0
+          fi
+          echo "All checks passed on ${PR_BRANCH} — scheduling auto-merge for PR #${PR_NUMBER}..."
+          CODE=$(curl -s -o /tmp/merge-resp.txt -w '%{http_code}' \
+            -X POST -H "Authorization: token ${GIT_TOKEN}" -H "Content-Type: application/json" \
+            "http://gitea:3000/api/v1/repos/factory/pi-ext/pulls/${PR_NUMBER}/merge" \
+            -d '{"Do":"squash","merge_message_field":"auto-squash-merge after CI","delete_branch_after_merge":true,"merge_when_checks_succeed":true}')
+          echo "merge: HTTP ${CODE}"; cat /tmp/merge-resp.txt

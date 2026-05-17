@@ -20,7 +20,9 @@ export function loadConfig(cwd: string): DockerLogsConfig {
       }
     }
     return {
-      tail: parseInt(result["tail"] as string) || DEFAULT_CONFIG.tail,
+      const tail = parseInt(result["tail"] as string);
+    return {
+      tail: isNaN(tail) ? DEFAULT_CONFIG.tail : tail,
     };
   } catch {
     return { ...DEFAULT_CONFIG };

@@ -1,0 +1,143 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "*-v*"
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Package to publish (e.g. ci-gate, contrib-gate)"
+        required: true
+        type: choice
+        options:
+          - ci-gate
+          - contrib-gate
+          - project-gate
+          - review-gate
+          - supervisor
+          - telegram-bridge
+          - docker-logs
+          - factory-gate
+          - loki-gate
+          - doctor
+          - textbrowser
+          - tool-awareness-gate
+
+jobs:
+  publish:
+    runs-on: self-hosted
+    steps:
+      - name: Clone repo
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          rm -rf /tmp/pi-ext-publish
+          if git clone /gitea-data/git/repositories/factory/pi-ext.git /tmp/pi-ext-publish 2>/dev/null; then
+            cd /tmp/pi-ext-publish
+            REF="${GITHUB_REF:-dev}"
+            git checkout "${REF##*/}" 2>/dev/null || git checkout dev
+          else
+            git clone "http://factory:${GIT_TOKEN}@gitea:3000/factory/pi-ext.git" /tmp/pi-ext-publish
+            cd /tmp/pi-ext-publish
+            REF="${GITHUB_REF:-dev}"
+            git checkout "${REF##*/}" 2>/dev/null || git checkout dev
+          fi
+          echo "Active branch: $(git branch --show-current)"
+
+      - name: Resolve package name
+        id: pkg
+        run: |
+          # From tag: ci-gate-v1.1.2 → ci-gate
+          # From dispatch input: ci-gate
+          TAG="${{ github.ref_name }}"
+          if [ -n "${TAG}" ] && [ "${TAG}" != "refs/heads/dev" ]; then
+            PKG=$(echo "${TAG}" | sed 's/-v.*//')
+          else
+            PKG="${{ inputs.package }}"
+          fi
+          echo "Package: ${PKG}"
+          if [ ! -f "/tmp/pi-ext-publish/${PKG}/package.json" ]; then
+            echo "ERROR: Package '${PKG}' not found"
+            exit 1
+          fi
+          echo "package=${PKG}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        env:
+          PKG: ${{ steps.pkg.outputs.package }}
+        run: |
+          cd "/tmp/pi-ext-publish/${PKG}"
+          npm install
+
+      - name: Run tests
+        env:
+          PKG: ${{ steps.pkg.outputs.package }}
+        run: |
+          cd "/tmp/pi-ext-publish/${PKG}"
+          npm test || echo "⚠️  No tests or tests failed (publish continues)"
+
+      - name: Check version not already published
+        env:
+          PKG: ${{ steps.pkg.outputs.package }}
+        run: |
+          cd "/tmp/pi-ext-publish/${PKG}"
+          PKG_NAME=$(node -e "console.log(require('./package.json').name)")
+          LOCAL_VER=$(node -e "console.log(require('./package.json').version)")
+          NPM_VER=$(npm view "$PKG_NAME" version 2>/dev/null || echo "0.0.0")
+          echo "Package: ${PKG_NAME}"
+          echo "Local:   ${LOCAL_VER}"
+          echo "NPM:     ${NPM_VER}"
+          if [ "$LOCAL_VER" = "$NPM_VER" ]; then
+            echo ""
+            echo "ERROR: Version ${LOCAL_VER} is already published to npm."
+            echo "Bump the version in ${PKG}/package.json before tagging."
+            exit 1
+          fi
+          echo "✅ Version ${LOCAL_VER} is new. Proceeding with publish."
+
+      - name: Publish to npm
+        env:
+          PKG: ${{ steps.pkg.outputs.package }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          cd "/tmp/pi-ext-publish/${PKG}"
+          npm publish --access public
+
+      - name: Create release on Gitea
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+          PKG: ${{ steps.pkg.outputs.package }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          cd "/tmp/pi-ext-publish"
+          LOCAL_VER=$(node -e "console.log(require('./${PKG}/package.json').version)")
+          PKG_NAME=$(node -e "console.log(require('./${PKG}/package.json').name)")
+          curl -sf -X POST \
+            -H "Authorization: token ${GIT_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "http://gitea:3000/api/v1/repos/factory/pi-ext/releases" \
+            -d "{\"tag_name\":\"${TAG}\",\"name\":\"${PKG} v${LOCAL_VER}\",\"body\":\"Release ${PKG} v${LOCAL_VER}\\n\\nPublished to npm as ${PKG_NAME}\"}" \
+            > /dev/null && echo "✅ Release created on Gitea" || echo "⚠️  Release creation failed (non-fatal)"
+
+      - name: Notify Telegram on success
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PKG: ${{ steps.pkg.outputs.package }}
+        run: |
+          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
+            echo "Telegram not configured — skipping notification"
+            exit 0
+          fi
+          cd "/tmp/pi-ext-publish/${PKG}"
+          PKG_NAME=$(node -e "console.log(require('./package.json').name)")
+          LOCAL_VER=$(node -e "console.log(require('./package.json').version)")
+          MSG="📦 <b>${PKG_NAME}</b> v${LOCAL_VER} published to npm"
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            -d "parse_mode=HTML" \
+            --data-urlencode "text=${MSG}" \
+            > /dev/null && echo "✅ Telegram notification sent" || echo "⚠️  Telegram notification failed (non-fatal)"

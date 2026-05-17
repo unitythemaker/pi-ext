@@ -1,0 +1,30 @@
+name: Sync to GitHub
+
+on:
+  push:
+    branches: [dev]
+
+jobs:
+  sync:
+    runs-on: self-hosted
+    steps:
+      - name: Clone repo
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          rm -rf /tmp/pi-ext-sync
+          if git clone /gitea-data/git/repositories/factory/pi-ext.git /tmp/pi-ext-sync 2>/dev/null; then
+            echo "Local clone OK"
+          else
+            git clone "http://factory:${GIT_TOKEN}@gitea:3000/factory/pi-ext.git" /tmp/pi-ext-sync
+          fi
+
+      - name: Push dev to GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          cd /tmp/pi-ext-sync
+          git checkout dev
+          git remote add github "https://nandal:${GH_TOKEN}@github.com/nandal/pi-ext.git" 2>/dev/null || \
+            git remote set-url github "https://nandal:${GH_TOKEN}@github.com/nandal/pi-ext.git"
+          git push github dev --force 2>&1 || echo "⚠️ GitHub push failed (may need updated GH_TOKEN)"
