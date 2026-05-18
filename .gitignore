@@ -3,3 +3,8 @@ node_modules/
 **/package-lock.json
 .secrets/
 .env
+**/.pi-lens/turn-state.json
+**/.pi-lens/cache/review-graph.json
+review-correctness.md
+review-security.md
+review-tests.md

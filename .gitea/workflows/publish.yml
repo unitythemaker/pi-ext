@@ -75,7 +75,16 @@ jobs:
           PKG: ${{ steps.pkg.outputs.package }}
         run: |
           cd "/tmp/pi-ext-publish/${PKG}"
-          npm test || echo "⚠️  No tests or tests failed (publish continues)"
+          TEST_OUT=$(npm test 2>&1)
+          TEST_CODE=$?
+          if [ $TEST_CODE -ne 0 ]; then
+            if echo "$TEST_OUT" | grep -q "missing script"; then
+              echo "⚠️  No test script — skipping"
+            else
+              echo "$TEST_OUT"
+              exit $TEST_CODE
+            fi
+          fi
 
       - name: Check version not already published
         env:
